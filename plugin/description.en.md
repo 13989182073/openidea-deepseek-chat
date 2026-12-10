@@ -29,7 +29,7 @@ A lightweight DeepSeek chat panel on the right side of OpenIDEA: ask with text, 
 
 - Only `api.deepseek.com` is contacted; no telemetry, ads or third-party requests.
 - Chats live in local plugin storage; old image attachments are thumbnails only.
-- The IDE injects the API key into the request header; plugin code never sees it.
+- The IDE injects the API key into the request header; plugin code never sees it, stores it, logs it or sends it to the page.
 
 Feedback: https://github.com/13989182073/openidea-deepseek-chat/issues · luck-one@qq.com
 

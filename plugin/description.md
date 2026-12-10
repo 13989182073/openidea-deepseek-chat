@@ -29,7 +29,7 @@ OpenIDEA 右侧的轻量 DeepSeek 对话面板：文字、图片、视频抽帧�
 
 - 只连接 `api.deepseek.com`；没有遥测、没有广告、没有第三方请求。
 - 对话只保存在本机插件存储；图片历史只留缩略图。
-- API Key 由 IDE 注入请求头，插件代码读不到明文。
+- API Key 由 IDE 注入请求头，插件代码读不到明文；插件不保存、不记录、不下发 Key。
 
 反馈：https://github.com/13989182073/openidea-deepseek-chat/issues · luck-one@qq.com
 

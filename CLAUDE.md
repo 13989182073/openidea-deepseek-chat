@@ -13,4 +13,5 @@
 - 网络只连 `net:api.deepseek.com`；Key 走 `secrets` + `{{secret:...}}`。
 - 流式用 `fetch_stream` + 页面 `poll`；不要阻塞视图调用。
 - 视频是 WebView 抽 8 帧当图片发，不是原生视频理解。
+- Key 只走 secrets：禁止 secret_set/落盘/日志/下发 WebView；发布前跑 `bash scripts/audit-secrets.sh`。
 - 面板 UI 在 `plugin/web/index.html`，无外部 CDN。

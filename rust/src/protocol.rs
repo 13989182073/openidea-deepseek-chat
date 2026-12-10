@@ -256,6 +256,44 @@ pub fn export_markdown(conversation: &Conversation) -> String {
     out
 }
 
+/// Masks API-key-looking tokens before an error is shown or logged. The
+/// plugin never has the real key (the host injects `{{secret:...}}`), but a
+/// server or transport error could echo it; this keeps it out of logs, toasts
+/// and any future copy of an error string.
+pub fn redact_secrets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    loop {
+        let sk = rest.find("sk-");
+        let bearer = rest.to_ascii_lowercase().find("bearer ");
+        let next = match (sk, bearer) {
+            (Some(a), Some(b)) => Some((a.min(b), a <= b)),
+            (Some(a), None) => Some((a, true)),
+            (None, Some(b)) => Some((b, false)),
+            (None, None) => None,
+        };
+        let Some((pos, is_sk)) = next else {
+            out.push_str(rest);
+            break;
+        };
+        out.push_str(&rest[..pos]);
+        if is_sk {
+            out.push_str("sk-***");
+            let tail = &rest[pos + 3..];
+            let end = tail
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+                .unwrap_or(tail.len());
+            rest = &tail[end..];
+        } else {
+            out.push_str("Bearer ***");
+            let tail = &rest[pos + 7..];
+            let end = tail.find(|c: char| c.is_whitespace() || c == '"' || c == '\u{27}').unwrap_or(tail.len());
+            rest = &tail[end..];
+        }
+    }
+    out
+}
+
 /// Human-readable error from a non-200 response body.
 pub fn error_from_body(body: &str) -> String {
     if let Ok(value) = serde_json::from_str::<Value>(body) {
@@ -265,14 +303,14 @@ pub fn error_from_body(body: &str) -> String {
             .and_then(Value::as_str)
             .or_else(|| value.get("message").and_then(Value::as_str))
         {
-            return message.to_string();
+            return redact_secrets(message);
         }
     }
     let cleaned = body.trim();
     if cleaned.is_empty() {
         "DeepSeek returned an empty error response".into()
     } else {
-        truncate(cleaned, 300)
+        redact_secrets(&truncate(cleaned, 300))
     }
 }
 
@@ -370,8 +408,16 @@ mod tests {
     }
 
     #[test]
+    fn redacts_api_keys_from_error_text() {
+        assert_eq!(redact_secrets("bad sk-test123"), "bad sk-***");
+        assert_eq!(redact_secrets("header: Bearer sk-test-123"), "header: Bearer ***");
+        assert_eq!(redact_secrets("plain error"), "plain error");
+    }
+
+    #[test]
     fn formats_time_and_errors() {
         assert_eq!(format_time(65.0), "01:05");
         assert_eq!(error_from_body(r#"{"error":{"message":"bad key"}}"#), "bad key");
+        assert_eq!(error_from_body(r#"{"error":{"message":"bad sk-test123"}}"#), "bad sk-***");
     }
 }

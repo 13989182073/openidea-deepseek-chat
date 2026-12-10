@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use protocol::{
     ChatIndexEntry, Conversation, OutFile, OutFrame, OutImage, OutVideo, StoredImage, StoredMessage, Usage,
-    build_body, error_from_body, export_markdown, parse_sse, title_from,
+    build_body, error_from_body, export_markdown, parse_sse, redact_secrets, title_from,
 };
 
 pub const VIEW: &str = "chat";
@@ -42,6 +42,12 @@ const MAX_PAYLOAD_BYTES: usize = 24 * 1024 * 1024;
 
 thread_local! {
     static SEQ: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Logging goes through redaction so a server error that echoes a key cannot
+/// leave it in the host log.
+fn warn(message: &str) {
+    host::log(LogLevel::Warn, &redact_secrets(message));
 }
 
 fn now_ms() -> u64 {
@@ -123,7 +129,7 @@ fn sort_index(index: &mut [ChatIndexEntry]) {
 fn save_index(index: &[ChatIndexEntry]) {
     if let Ok(raw) = serde_json::to_string(index) {
         if let Err(error) = host::storage::set(INDEX_KEY, &raw) {
-            host::log(LogLevel::Warn, &format!("deepseek: saving chat index failed: {error}"));
+            warn(&format!("deepseek: saving chat index failed: {error}"));
         }
     }
 }
@@ -156,10 +162,9 @@ fn save_chat(conversation: &Conversation) -> Result<(), Error> {
         }
         let raw = serde_json::to_string(&lean).map_err(|e| Error::Failed(e.to_string()))?;
         if let Err(second) = host::storage::set(&key, &raw) {
-            host::log(
-                LogLevel::Warn,
-                &format!("deepseek: saving chat failed ({first}; after dropping thumbnails: {second})"),
-            );
+            warn(&format!(
+                "deepseek: saving chat failed ({first}; after dropping thumbnails: {second})"
+            ));
             return Err(second);
         }
     }
@@ -220,7 +225,7 @@ impl Chat {
 
     fn post(&self, value: Value) {
         if let Err(error) = host::post_view_message(VIEW, &value.to_string()) {
-            host::log(LogLevel::Warn, &format!("deepseek: post to chat view failed: {error}"));
+            warn(&format!("deepseek: post to chat view failed: {error}"));
         }
     }
 
@@ -434,7 +439,7 @@ impl Chat {
                 self.conversation.messages.push(stored);
                 self.conversation.updated = now_ms();
                 if let Err(error) = save_chat(&self.conversation) {
-                    host::log(LogLevel::Warn, &format!("deepseek: saving user turn failed: {error}"));
+                    warn(&format!("deepseek: saving user turn failed: {error}"));
                 }
                 self.post_conversations();
                 self.post(json!({ "op": "started" }));
@@ -534,7 +539,7 @@ impl Chat {
             });
             self.conversation.updated = now_ms();
             if let Err(error) = save_chat(&self.conversation) {
-                host::log(LogLevel::Warn, &format!("deepseek: saving answer failed: {error}"));
+                warn(&format!("deepseek: saving answer failed: {error}"));
             }
             self.post_conversations();
         } else if !active.stopped && !active.error_seen {
@@ -605,14 +610,14 @@ impl Chat {
             self.conversation.title = title;
             self.conversation.updated = now_ms();
             if let Err(error) = save_chat(&self.conversation) {
-                host::log(LogLevel::Warn, &format!("deepseek: renaming chat failed: {error}"));
+                warn(&format!("deepseek: renaming chat failed: {error}"));
             }
             self.send_state();
         } else if let Some(mut conversation) = load_chat(id) {
             conversation.title = title;
             conversation.updated = now_ms();
             if let Err(error) = save_chat(&conversation) {
-                host::log(LogLevel::Warn, &format!("deepseek: renaming chat failed: {error}"));
+                warn(&format!("deepseek: renaming chat failed: {error}"));
             }
             self.post_conversations();
         }
@@ -740,20 +745,20 @@ fn consume_event(active: &mut ActiveStream, event: sse::Event, updates: &mut Vec
 }
 
 fn friendly_request_error(error: &Error) -> String {
-    match error {
+    redact_secrets(&match error {
         Error::Denied(reason) => format!(
             "Network permission denied ({reason}). Allow net:api.deepseek.com in Settings › Plugins › DeepSeek."
         ),
         Error::Cancelled => "The request was cancelled.".into(),
         other => format!("Could not reach DeepSeek: {other}"),
-    }
+    })
 }
 
 fn friendly_stream_error(error: &Error) -> String {
-    match error {
+    redact_secrets(&match error {
         Error::Cancelled => "The stream was cancelled.".into(),
         other => format!("The DeepSeek stream failed: {other}"),
-    }
+    })
 }
 
 fn load_prefs() -> Prefs {

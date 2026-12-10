@@ -64,6 +64,7 @@ bash build.sh
 - 改 `web/index.html` → 先抽脚本跑 `node --check`，再在 IDE 里打开面板确认。
 - 真机至少验证：Key 测试、首字流式、停止、历史、图片、视频抽帧、语言切换、多窗口。
 - 改设置页 → 在 IDE 里打开 `设置 › 插件 › DeepSeek` 确认字段和 Secrets。
+- 发布前 → `bash scripts/audit-secrets.sh` 必须 PASS。
 
 ---
 
@@ -72,7 +73,7 @@ bash build.sh
 1. **核心必须是 Rust `wasm32-wasip2`**；不要用 Python / componentize-py。
 2. **网络只允许 `net:api.deepseek.com`**。不要加其他 host、遥测、广告、统计；不要抓网页版 cookie。
 3. **UI 是右侧 WebView + 状态栏 + 命令面板**，不是左侧边栏。不要加 agent、工具调用、文件编辑、项目索引。
-4. **Key 只走 secrets**：`[[contributes.secrets]]` 声明，请求头用 `{{secret:<name>}}`；插件只做 `secret_is_set`，绝不读取、打印或落库明文。
+4. **Key 只走 secrets**：`[[contributes.secrets]]` 声明，请求头用 `{{secret:<name>}}`；插件只做 `secret_is_set`，绝不调用 `secret_set`/`secret_get`，绝不读取、打印、落库或下发 WebView 明文。发布前必须跑 `bash scripts/audit-secrets.sh`。
 5. **流式用 `fetch_stream` + 页面轮询**：视图消息按命令预算（5s），每次 `poll` 只读一小段（最多 80 个事件），页面约 70ms 再拉一次；不要一次阻塞读完。
 6. **DeepSeek 官方 API 没有原生视频**：视频在 WebView 里抽 8 帧作为图片发；不处理音轨，文案必须写清楚「抽帧」。
 7. **历史**：storage key `deepseek.chat.v1.*`；最多 64 MiB。旧图片只存缩略图；写入失败先丢缩略图，再丢最旧对话。
@@ -149,10 +150,11 @@ WebView 的 `<video>` + canvas：均匀抽 8 帧，最长边 960px、JPEG 0.8；
 ## 六、发布
 
 1. 改 `plugin/plugin.toml` 版本 + `change-notes`。
-2. `bash ship.sh`。
-3. 打 tag 并推 GitHub：`git tag v1.0.0 && git push origin v1.0.0`。
-4. GitHub Actions 的 `release` workflow 用 `PUBLISHER_KEY` 签名打包并创建 Release。
-5. 向 `l0ng-ai/openidea-plugins` 提 PR：`plugins/luckone.deepseek-chat.toml`（publisher `luckone` 已注册，不需要新的 publisher 条目）。
+2. `bash scripts/audit-secrets.sh` 必须 PASS。
+3. `bash ship.sh`。
+4. 打 tag 并推 GitHub：`git tag v1.0.0 && git push origin v1.0.0`。
+5. GitHub Actions 的 `release` workflow 用 `PUBLISHER_KEY` 签名打包并创建 Release。
+6. 向 `l0ng-ai/openidea-plugins` 提 PR：`plugins/luckone.deepseek-chat.toml`（publisher `luckone` 已注册，不需要新的 publisher 条目）。
 
 私钥在本地 `.secrets/luckone.key`（已 gitignore）；对应 GitHub secret
 `PUBLISHER_KEY`。绝不提交或外发。

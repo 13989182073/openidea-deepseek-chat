@@ -66,6 +66,20 @@ Key 存在系统钥匙串里，插件代码读不到明文。DeepSeek 的 API Ke
 
 没有网络之外的请求，没有遥测，没有广告。
 
+## API Key 与审计（重要）
+
+**插件不读取、不保存、不记录 API Key。**
+
+- Key 在 `设置 › 插件 › DeepSeek › Secrets` 输入，由 IDE 存进系统钥匙串；
+- 插件只调用 `secret_is_set` 判断有没有 Key，拿不到明文；
+- 请求头是 `Authorization: Bearer {{secret:api-key-...}}`，由宿主在发请求时替换；
+- 插件 `storage` 只存对话、缩略图、profile/model；
+- WebView 没有 Key 输入框，只收到 `secret: true/false`；
+- 错误信息会把 `sk-...` / `Bearer ...` 脱敏后再显示或写日志；
+- 发布前运行 `bash scripts/audit-secrets.sh`。
+
+细节见 [`docs/SECURITY.md`](docs/SECURITY.md)。
+
 ## 限制
 
 - 不是 agent：不改代码、不跑命令、不索引项目。
