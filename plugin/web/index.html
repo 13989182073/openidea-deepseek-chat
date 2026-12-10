@@ -74,7 +74,7 @@
   .keydot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(98,181,107,.18); }
 
   /* Layout */
-  #main { flex: 1 1 auto; min-height: 0; display: flex; }
+  #main { flex: 1 1 auto; min-height: 0; display: flex; position: relative; }
   aside {
     flex: 0 0 232px; min-width: 0;
     border-right: 1px solid var(--border);
@@ -83,6 +83,9 @@
   }
   aside.hidden { display: none; }
   .side-head { padding: 10px 10px 6px; display: flex; gap: 6px; align-items: center; }
+  #sideclose { display: none; flex: 0 0 auto; }
+  #scrim { display: none; position: absolute; inset: 0; background: rgba(0,0,0,.38); z-index: 24; }
+  #scrim.show { display: block; }
   .search {
     width: 100%; height: 30px; padding: 0 9px;
     background: var(--bg); border: 1px solid var(--border); border-radius: 8px; outline: none;
@@ -124,7 +127,9 @@
     background: var(--panel-2); color: var(--accent); margin-top: 2px;
   }
   .avatar svg { width: 15px; height: 15px; }
-  .bubble { min-width: 0; max-width: calc(100% - 40px); }
+  .bubble { min-width: 0; max-width: calc(100% - 40px); overflow-wrap: anywhere; }
+  .md { overflow-wrap: anywhere; word-break: break-word; }
+  .msg { min-width: 0; }
   .msg.user .bubble {
     background: var(--user); color: #fff; padding: 9px 12px; border-radius: 12px 12px 3px 12px;
     white-space: pre-wrap; overflow-wrap: anywhere;
@@ -243,11 +248,45 @@
   .empty h2 { color: var(--text); font-size: 16px; margin: 0 0 6px; }
   .empty p { margin: 0 0 8px; font-size: 12px; line-height: 1.7; }
 
-  @media (max-width: 620px) {
-    aside { position: absolute; z-index: 20; height: 100%; box-shadow: var(--shadow); }
-    .brand small, .hbtn .label { display: none; }
+  @media (max-width: 560px) {
+    header {
+      height: auto; min-height: 46px; flex-wrap: wrap;
+      padding: 6px 8px; gap: 6px;
+    }
+    .brand small { display: none; }
+    .spacer { display: none; }
+    .select-wrap { order: 10; flex: 1 0 100%; width: 100%; gap: 6px; }
+    .select-wrap select { flex: 1 1 0; max-width: none; min-width: 0; }
+    #webbtn { display: none; }
+    aside {
+      position: absolute; top: 0; bottom: 0; left: 0; z-index: 30;
+      width: min(82vw, 260px); transform: translateX(-100%);
+      transition: transform .18s ease; box-shadow: var(--shadow);
+    }
+    aside.open { transform: translateX(0); }
+    aside.hidden { display: flex; }
+    #sideclose { display: flex; }
+    .side-head .search { flex: 1 1 auto; width: auto; }
     #messages { padding: 12px 10px 6px; }
+    .msg { margin-bottom: 14px; gap: 8px; }
+    .avatar { flex: 0 0 24px; width: 24px; height: 24px; }
+    .msg.user .bubble { max-width: 90%; }
+    .thumbs img { width: 70px; height: 54px; }
     .composer-wrap { padding: 0 10px 10px; }
+    .composer-foot .hint { display: none; }
+    .suggest { gap: 4px; }
+    .suggest button { padding: 3px 8px; font-size: 11px; }
+    #keybanner { margin-bottom: 10px; }
+  }
+  @media (max-width: 380px) {
+    header { gap: 4px; }
+    .brand span { display: none; }
+    .hbtn { min-width: 26px; padding: 0 4px; }
+    select { font-size: 11px; padding: 0 4px; }
+    .msg { gap: 6px; }
+    .avatar { flex: 0 0 22px; width: 22px; height: 22px; }
+    .msg.user .bubble { max-width: 94%; }
+    .att { max-width: 100%; }
   }
 </style>
 </head>
@@ -283,13 +322,17 @@
 
   <div id="main">
     <aside id="side">
-      <div class="side-head"><input id="search" class="search" placeholder="Search chats" aria-label="Search chats"></div>
+      <div class="side-head">
+        <input id="search" class="search" placeholder="Search chats" aria-label="Search chats">
+        <button class="hbtn" id="sideclose" title="Close" aria-label="Close">×</button>
+      </div>
       <div class="side-list" id="chatlist"></div>
       <div class="side-foot">
         <button class="ghost" id="exportbtn">Export</button>
         <button class="ghost" id="clearbtn">Clear all</button>
       </div>
     </aside>
+    <div id="scrim"></div>
 
     <section id="chat">
       <div id="messages">
@@ -317,7 +360,7 @@
             <button class="hbtn" id="attachbtn" title="Attach image, video or text" aria-label="Attach">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.6-9.6a4 4 0 0 1 5.7 5.7l-9.6 9.6a2 2 0 0 1-2.8-2.8l8.9-8.9"/></svg>
             </button>
-            <textarea id="text" rows="1" placeholder="Ask anything. Paste an image, or drop a video or text file." aria-label="Message"></textarea>
+            <textarea id="text" rows="1" placeholder="问点什么… 可粘贴图片/拖入视频或文本" aria-label="Message"></textarea>
             <button class="sendbtn" id="sendbtn" title="Send" aria-label="Send">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14-7-4.5 14L10 13l-5-1Z"/></svg>
             </button>
@@ -346,7 +389,7 @@
     "zh-CN": {
       newChat: "新对话", history: "历史", search: "搜索对话", export: "导出", clear: "清空历史",
       emptyTitle: "在 IDE 里随手问", emptyText: "支持文字、图片和视频抽帧。粘贴截图，或把视频/文本文件拖进来。",
-      placeholder: "问点什么… 可粘贴图片，或拖入视频、文本文件",
+      placeholder: "问点什么… 可粘贴图片/拖入视频或文本",
       hint: "Enter 发送 · Shift+Enter 换行 · 支持图片、视频抽帧和文本文件",
       send: "发送", stop: "停止", attach: "添加图片、视频或文本",
       addKey: "去添加", test: "测试", copy: "复制", keyMissing: "当前配置还没有 API Key。密钥保存在系统钥匙串里，插件本身读不到。",
@@ -367,7 +410,7 @@
     en: {
       newChat: "New chat", history: "History", search: "Search chats", export: "Export", clear: "Clear all",
       emptyTitle: "Ask from inside your IDE", emptyText: "Text, images and sampled video frames. Paste a screenshot, or drop a video or text file.",
-      placeholder: "Ask anything. Paste an image, or drop a video or text file.",
+      placeholder: "Ask anything. Paste or drop files.",
       hint: "Enter to send · Shift+Enter for a new line · images, video frames and text files are supported",
       send: "Send", stop: "Stop", attach: "Attach image, video or text",
       addKey: "Add key", test: "Test", copy: "Copy", keyMissing: "No API key for this profile. Keys live in the OS keychain; the plugin never reads them.",
@@ -582,8 +625,8 @@
 
   function modelLabel(m) {
     return {
-      "deepseek-flash": "DeepSeek V4.1 Flash",
-      "deepseek-v4-pro": "DeepSeek V4 Pro",
+      "deepseek-flash": "V4.1 Flash",
+      "deepseek-v4-pro": "V4 Pro",
     }[m] || m;
   }
 
@@ -644,7 +687,7 @@
       row.append(title, date, del);
       row.addEventListener("click", () => {
         post({ op: "open", id: c.id });
-        if (window.innerWidth <= 620) $("#side").classList.add("hidden");
+        closeSide();
       });
       row.addEventListener("dblclick", (e) => {
         e.preventDefault();
@@ -1251,7 +1294,23 @@
     e.target.value = "";
   });
   $("#newbtn").addEventListener("click", () => post({ op: "new" }));
-  $("#historybtn").addEventListener("click", () => $("#side").classList.toggle("hidden"));
+  const isNarrow = () => window.innerWidth <= 560;
+  const closeSide = () => {
+    $("#side").classList.remove("open");
+    $("#scrim").classList.remove("show");
+  };
+  const toggleSide = () => {
+    if (isNarrow()) {
+      const open = $("#side").classList.toggle("open");
+      $("#scrim").classList.toggle("show", open);
+    } else {
+      $("#side").classList.toggle("hidden");
+    }
+  };
+  $("#historybtn").addEventListener("click", toggleSide);
+  $("#sideclose").addEventListener("click", closeSide);
+  $("#scrim").addEventListener("click", closeSide);
+  window.addEventListener("resize", () => { if (!isNarrow()) closeSide(); });
   $("#settingsbtn").addEventListener("click", () => post({ op: "settings" }));
   $("#webbtn").addEventListener("click", () => post({ op: "open-web" }));
   $("#addkeybtn").addEventListener("click", () => post({ op: "secrets" }));
