@@ -455,7 +455,6 @@ impl Chat {
 
     fn poll_stream(&mut self) {
         let Some(mut active) = self.stream.take() else {
-            self.post(json!({ "op": "idle" }));
             return;
         };
 

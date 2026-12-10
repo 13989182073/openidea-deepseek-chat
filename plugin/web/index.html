@@ -954,6 +954,7 @@
         break;
       case "started":
         started = true;
+        startPolling();
         if (pending) {
           const images = (pending.payload.images || []).map((im) => ({ name: im.name, thumb: im.thumb }));
           if (pending.payload.video && pending.payload.video.thumb) {
@@ -1218,6 +1219,9 @@
     pending = { payload, userEl, assistantEl, created: Date.now() };
     started = false;
     setBusy(true);
+    // Wait for the component's `started`/`busy` before polling; the request may
+    // still be waiting for the first response headers.
+    stopPolling();
     $("#text").value = "";
     resizeText();
     attachments = [];
