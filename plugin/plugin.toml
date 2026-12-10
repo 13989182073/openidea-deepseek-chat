@@ -1,0 +1,92 @@
+id = "luckone.deepseek-chat"
+name = "DeepSeek 随手问"
+version = "1.0.0"
+description = "OpenIDEA 里的轻量 DeepSeek 对话面板：图片、视频抽帧、文本附件、流式回复和本地历史，使用你自己的 API Key。"
+description-file = "description.md"
+authors = ["luck-one"]
+homepage = "https://github.com/13989182073/openidea-deepseek-chat"
+license = "Apache-2.0"
+change-notes = "1.0.0 — 首个版本：右侧聊天面板、DeepSeek 流式回复、图片问答、视频抽帧、文本附件、多套 API Key、本地历史与 Markdown 导出。"
+categories = ["ai", "tools"]
+icon = "icon.svg"
+icon-dark = "icon-dark.svg"
+engines.openidea = "^1.22"
+wasm = "dist/plugin.wasm"
+activation = [
+    "on-view:chat",
+    "on-command:*",
+    "on-event:settings-changed",
+]
+
+[capabilities]
+required = ["net:api.deepseek.com", "secrets", "storage"]
+optional = ["clipboard"]
+
+[capabilities.reasons]
+"net:api.deepseek.com" = "Send the conversation to DeepSeek and stream the answer back."
+"secrets" = "Keep your API keys in the OS keychain; the plugin never reads them."
+"storage" = "Keep local chat history and your model/profile choice."
+"clipboard" = "Copy a code block when the sandboxed page cannot use the system clipboard."
+
+[[contributes.views]]
+id = "chat"
+title = "DeepSeek"
+icon = "icon.svg"
+location = "right"
+web = "web/index.html"
+header = "none"
+
+[[contributes.commands]]
+id = "open"
+title = "DeepSeek: Open Chat"
+category = "DeepSeek"
+
+[[contributes.commands]]
+id = "new-chat"
+title = "DeepSeek: New Chat"
+category = "DeepSeek"
+
+[[contributes.commands]]
+id = "open-web"
+title = "DeepSeek: Open Web Version"
+category = "DeepSeek"
+
+[[contributes.commands]]
+id = "settings"
+title = "DeepSeek: Settings"
+category = "DeepSeek"
+
+[[contributes.commands]]
+id = "secrets"
+title = "DeepSeek: API Keys"
+category = "DeepSeek"
+
+[[contributes.statusBar]]
+id = "deepseek"
+text = "DeepSeek"
+icon = "status-icon.svg"
+tooltip = "DeepSeek: open chat"
+command = "open"
+
+[contributes.settings]
+title = "DeepSeek"
+
+[[contributes.settings.pages]]
+id = "general"
+title = "Chat"
+schema = "settings/general.json"
+
+[[contributes.secrets]]
+name = "api-key-personal"
+label = "Personal API key"
+description = "Used by the Personal profile. Stored in the OS keychain; the plugin never reads it. Create one at platform.deepseek.com."
+
+[[contributes.secrets]]
+name = "api-key-work"
+label = "Work API key"
+description = "Used by the Work profile. Keep the company key here so personal questions never use it."
+
+[[contributes.secrets]]
+name = "api-key-other"
+label = "Other API key"
+description = "A third profile for a shared, trial or alternative key."

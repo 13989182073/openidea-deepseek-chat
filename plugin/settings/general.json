@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "model": {
+      "type": "string",
+      "title": "Model",
+      "group": "Chat",
+      "enum": ["deepseek-flash", "deepseek-v4-pro"],
+      "default": "deepseek-flash"
+    },
+    "profile": {
+      "type": "string",
+      "title": "API key profile",
+      "group": "Chat",
+      "enum": ["personal", "work", "other"],
+      "default": "personal"
+    },
+    "maxContext": {
+      "type": "integer",
+      "title": "Messages sent as context",
+      "group": "Chat",
+      "default": 20,
+      "minimum": 2,
+      "maximum": 60
+    },
+    "historyLimit": {
+      "type": "integer",
+      "title": "Conversations kept",
+      "group": "History",
+      "default": 50,
+      "minimum": 5,
+      "maximum": 200
+    }
+  }
+}

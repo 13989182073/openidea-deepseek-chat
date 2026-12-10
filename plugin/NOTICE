@@ -1,0 +1,15 @@
+DeepSeek Quick Ask for OpenIDEA
+===============================
+
+The OpenIDEA plugin API and the vendored Rust SDK in ../vendor/openidea-plugin
+are from OpenIDEA (https://github.com/l0ng-ai/openidea), licensed under the
+Apache License 2.0.
+
+DeepSeek is a trademark of DeepSeek. This is a community plugin: it is not
+made, endorsed or supported by DeepSeek. It uses the public DeepSeek API with
+the user's own API key; it does not use the DeepSeek web session.
+
+Video support samples frames locally and sends them as images. DeepSeek's API
+does not accept native video input. Audio is not transcribed.
+
+The plugin sends data only to https://api.deepseek.com. It has no telemetry.
