@@ -5,7 +5,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub const SYSTEM_PROMPT: &str = "You are DeepSeek Quick Ask, a concise assistant inside the OpenIDEA editor. \
+pub const SYSTEM_PROMPT: &str = "You are DeepSeek, answering through the community plugin \"DeepSeek Quick Ask\" inside OpenIDEA. \
+You are not OpenIDEA's built-in assistant, not an official OpenIDEA product, and not an official DeepSeek product. \
 Answer in the language the user writes in. Use attached images and video frames when they matter. \
 You cannot edit files, run commands, or read the user's project; say so if asked. \
 Keep answers practical and short unless the user asks for detail.";
@@ -374,6 +375,7 @@ mod tests {
         assert_eq!(body["model"], "deepseek-flash");
         let messages = body["messages"].as_array().unwrap();
         assert_eq!(messages[0]["role"], "system");
+        assert!(messages[0]["content"].as_str().unwrap().contains("not OpenIDEA's built-in assistant"));
         // system + 6 history + 1 user turn
         assert_eq!(messages.len(), 8);
         let content = messages.last().unwrap()["content"].as_array().unwrap();
