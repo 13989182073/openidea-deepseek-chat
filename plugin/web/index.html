@@ -6,41 +6,22 @@
 <title>DeepSeek Quick Ask</title>
 <style>
   :root {
-    color-scheme: dark;
-    --bg: #1e1f22;
-    --panel: #26282c;
-    --panel-2: #2e3035;
-    --text: #dfe1e5;
-    --muted: #9da0a8;
-    --faint: #6f737c;
-    --border: #3a3d42;
-    --accent: #4c8dff;
-    --accent-2: #3a72d8;
-    --danger: #e06c75;
-    --ok: #62b56b;
-    --code-bg: #17181b;
-    --user: #2f65c4;
-    --shadow: 0 6px 24px rgba(0,0,0,.28);
+    --bg: var(--openidea-bg, #1e1f22);
+    --panel: var(--openidea-bg-elevated, #26282c);
+    --panel-2: var(--openidea-bg-hover, rgba(127,127,127,.12));
+    --text: var(--openidea-fg, #dfe1e5);
+    --muted: var(--openidea-fg-muted, #9da0a8);
+    --faint: var(--openidea-fg-muted, #6f737c);
+    --border: var(--openidea-border, #3a3d42);
+    --accent: var(--openidea-accent, #4c8dff);
+    --accent-2: var(--openidea-accent, #3a72d8);
+    --danger: var(--openidea-danger, #e06c75);
+    --ok: var(--openidea-success, #62b56b);
+    --code-bg: var(--openidea-bg-elevated, #17181b);
+    --user: var(--openidea-accent, #2f65c4);
+    --on-accent: var(--openidea-fg-on-accent, #fff);
+    --shadow: 0 6px 24px rgba(0,0,0,.24);
     --radius: 10px;
-  }
-  @media (prefers-color-scheme: light) {
-    :root {
-      color-scheme: light;
-      --bg: #f7f8fa;
-      --panel: #ffffff;
-      --panel-2: #f1f2f4;
-      --text: #1f2328;
-      --muted: #6b7078;
-      --faint: #9aa0a8;
-      --border: #dfe2e6;
-      --accent: #2f6fed;
-      --accent-2: #245bd0;
-      --danger: #c43b45;
-      --ok: #2e8b45;
-      --code-bg: #f3f4f6;
-      --user: #2f6fed;
-      --shadow: 0 6px 24px rgba(20,30,50,.10);
-    }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -150,7 +131,7 @@
   }
   .msg.assistant .bubble { flex: 1 1 auto; padding-top: 1px; }
   .meta { margin-top: 5px; font-size: 11px; color: var(--faint); display: flex; gap: 8px; flex-wrap: wrap; }
-  .msg.user .meta { color: rgba(255,255,255,.68); justify-content: flex-end; }
+  .msg.user .meta { color: var(--on-accent); opacity: .72; justify-content: flex-end; }
   .thumbs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
   .thumbs img { width: 84px; height: 64px; object-fit: cover; border-radius: 7px; border: 1px solid rgba(255,255,255,.25); background: var(--panel-2); }
   .thinking {
@@ -195,7 +176,7 @@
   #keybanner .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   #keybanner .txt { flex: 1 1 220px; color: var(--muted); font-size: 12px; }
   #keybanner button { height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); }
-  #keybanner button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #keybanner button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
   /* Composer */
   .composer-wrap { flex: 0 0 auto; padding: 0 18px 14px; background: linear-gradient(to top, var(--bg) 70%, transparent); }
@@ -227,7 +208,7 @@
   .sendbtn {
     flex: 0 0 34px; width: 34px; height: 34px; border: 0; border-radius: 9px;
     display: flex; align-items: center; justify-content: center;
-    background: var(--accent); color: #fff;
+    background: var(--accent); color: var(--on-accent);
   }
   .sendbtn:hover { background: var(--accent-2); }
   .sendbtn:disabled { opacity: .45; cursor: default; }
@@ -1176,10 +1157,11 @@
 
   function addFiles(files) {
     for (const file of files) {
-      if (file.type.startsWith("image/")) addImage(file);
-      else if (file.type.startsWith("video/")) addVideo(file);
-      else if (/^text\//.test(file.type) || /\.(txt|md|markdown|json|jsonc|log|csv|tsv|ya?ml|xml|html?|css|scss|less|js|mjs|cjs|ts|tsx|jsx|py|java|kt|kts|rs|go|c|cc|cpp|h|hpp|cs|php|rb|sh|bash|zsh|ps1|sql|toml|ini|conf|cfg|env|gitignore|dockerfile)$/i.test(file.name) || file.size <= 512 * 1024) addTextFile(file);
-      else toast(t("unsupported") + ": " + file.name, "error");
+      const name = file.name || "";
+      if (file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(name)) addImage(file);
+      else if (file.type.startsWith("video/") || /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(name)) addVideo(file);
+      else if (/^text\//.test(file.type) || /\.(txt|md|markdown|json|jsonc|log|csv|tsv|ya?ml|xml|html?|css|scss|less|js|mjs|cjs|ts|tsx|jsx|py|java|kt|kts|rs|go|c|cc|cpp|h|hpp|cs|php|rb|sh|bash|zsh|ps1|sql|toml|ini|conf|cfg|env|gitignore|dockerfile)$/i.test(name)) addTextFile(file);
+      else toast(t("unsupported") + ": " + name, "error");
     }
   }
 
@@ -1209,6 +1191,8 @@
     const thumbnails = payload.images.map((im) => ({ name: im.name, thumb: im.thumb }));
     if (payload.video && payload.video.thumb) thumbnails.push({ name: payload.video.name, thumb: payload.video.thumb });
 
+    const empty = $("#msglist").querySelector(".empty");
+    if (empty) empty.remove();
     const userEl = messageEl("user", payload.text || "", thumbnails, Date.now());
     $("#msglist").appendChild(userEl);
     const assistantEl = messageEl("assistant", "", [], Date.now());
