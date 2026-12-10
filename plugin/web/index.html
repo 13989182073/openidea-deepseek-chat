@@ -964,6 +964,13 @@
         break;
       case "idle":
         setBusy(false);
+        if (current) {
+          if (current.raw) finishCurrent(current.raw, true, null);
+          else { current.el.remove(); current = null; }
+        }
+        pending = null;
+        started = false;
+        post({ op: "hello" });
         break;
       case "error":
         toast(m.message || t("error"), "error");

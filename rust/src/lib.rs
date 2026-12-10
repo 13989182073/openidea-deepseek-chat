@@ -104,6 +104,9 @@ struct ActiveStream {
 #[derive(Default)]
 pub struct Chat {
     stream: Option<ActiveStream>,
+    /// A `fetch_stream` call is waiting for response headers. The page may
+    /// already be polling; do not resync it to idle during this window.
+    starting: bool,
     conversation: Conversation,
     prefs: Prefs,
     loaded: bool,
@@ -238,7 +241,7 @@ impl Chat {
         for profile in PROFILES {
             secret.insert(profile.to_string(), Value::Bool(host::secret_is_set(secret_name(profile))));
         }
-        let busy = self.stream.is_some();
+        let busy = self.stream.is_some() || self.starting;
         json!({
             "op": "state",
             "version": env!("CARGO_PKG_VERSION"),
@@ -397,6 +400,7 @@ impl Chat {
             stored.text.push_str(&format!("[Attached: {}]", names.join(", ")));
         }
 
+        self.starting = true;
         let request = HttpRequest::post("https://api.deepseek.com/chat/completions", body.to_string().into_bytes())
             .header("Content-Type", "application/json")
             .header("Accept", "text/event-stream")
@@ -428,6 +432,7 @@ impl Chat {
                         "message": format!("DeepSeek HTTP {status}: {message}"),
                         "code": status
                     }));
+                    self.starting = false;
                     self.post(json!({ "op": "idle" }));
                     return Ok(());
                 }
@@ -448,9 +453,12 @@ impl Chat {
                     events: Some(stream.events()),
                     ..ActiveStream::default()
                 });
+                self.starting = false;
+                host::log(LogLevel::Info, "deepseek: stream started");
                 self.post(json!({ "op": "busy", "value": true }));
             }
             Err(error) => {
+                self.starting = false;
                 self.post(json!({ "op": "error", "message": friendly_request_error(&error) }));
                 self.post(json!({ "op": "idle" }));
             }
@@ -460,6 +468,13 @@ impl Chat {
 
     fn poll_stream(&mut self) {
         let Some(mut active) = self.stream.take() else {
+            if self.starting {
+                return;
+            }
+            // A reload, a dropped stream or a lost `done` leaves the page busy.
+            // Send the authoritative state so it can leave the stop state.
+            host::log(LogLevel::Info, "deepseek: poll found no stream; resyncing the page");
+            self.post(self.state());
             return;
         };
 
@@ -546,6 +561,11 @@ impl Chat {
             self.post(json!({ "op": "error", "message": "DeepSeek returned no content." }));
         }
         self.stream = None;
+        self.starting = false;
+        host::log(
+            LogLevel::Info,
+            &format!("deepseek: stream done chars={} stopped={}", text.chars().count(), active.stopped),
+        );
         self.post(json!({
             "op": "done",
             "text": text,
@@ -559,6 +579,7 @@ impl Chat {
             active.stopped = true;
             self.finish_stream(active);
         } else {
+            self.starting = false;
             self.post(json!({ "op": "idle" }));
         }
     }
