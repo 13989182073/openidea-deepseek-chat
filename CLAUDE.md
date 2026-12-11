@@ -8,6 +8,7 @@
 
 - 构建/测试：`bash build.sh`
 - 改完必须 `bash ship.sh "<提交信息>"`（构建、测试、提交、推 GitHub 的 main 和 master）。
+- **发版/上架全程 AI 操作**（`AGENTS.md` §六）：打 tag、等签名包、校验 SHA-256、更新登记仓库 PR 并盯到合并；用户只需发版前确认一次，不要要求用户手动点网页。
 - **只用 GitHub，不接 Gitee。**
 - 右侧 WebView 聊天面板；不加 agent、文件编辑、项目索引。
 - 网络只连 `net:api.deepseek.com`；Key 走 `secrets` + `{{secret:...}}`。

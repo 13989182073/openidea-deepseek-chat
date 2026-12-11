@@ -147,17 +147,108 @@ WebView 的 `<video>` + canvas：均匀抽 8 帧，最长边 960px、JPEG 0.8；
 
 `plugin/plugin.toml` 的 `[[contributes.commands]]` + `lib.rs::run_command` + `locales` 翻译；按钮只能引用已声明命令。
 
-## 六、发布
+## 六、发布与上架（AI 全程操作）
 
-1. 改 `plugin/plugin.toml` 版本 + `change-notes`。
+**发版与上架由 AI 完成，用户只需在发版前于对话里确认一次**，不需要手动点网页、
+打 tag、下载包或改登记仓库。GitHub API 的 token 从本机 git 凭据管理器读取，
+只在 shell 变量里使用；禁止 `echo`、写文件、提交或发到聊天。
+
+签名私钥在本地 `.secrets/luckone.key`（已 gitignore），对应 GitHub secret
+`PUBLISHER_KEY`；`.oiplugin` 由 GitHub Actions 自动签名。
+
+### 6.1 发版
+
+1. 改 `plugin/plugin.toml` 的 `version` + `change-notes`（`rust/Cargo.toml` /
+   `Cargo.lock`、README 版本同步）。
 2. `bash scripts/audit-secrets.sh` 必须 PASS。
-3. `bash ship.sh`。
-4. 打 tag 并推 GitHub：`git tag v1.0.0 && git push origin v1.0.0`。
-5. GitHub Actions 的 `release` workflow 用 `PUBLISHER_KEY` 签名打包并创建 Release。
-6. 向 `l0ng-ai/openidea-plugins` 提 PR：`plugins/luckone.deepseek-chat.toml`（publisher `luckone` 已注册，不需要新的 publisher 条目）。
+3. `bash ship.sh "<提交信息>"`；确认 `git status` 干净、`main` 与 `master`
+   指向同一提交。
+4. 打 tag 并推送（tag 必须等于 `plugin/plugin.toml` 的 version）：
 
-私钥在本地 `.secrets/luckone.key`（已 gitignore）；对应 GitHub secret
-`PUBLISHER_KEY`。绝不提交或外发。
+   ```bash
+   VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' plugin/plugin.toml | head -1)
+   git tag "v$VERSION"
+   git push origin "v$VERSION"
+   ```
+
+5. GitHub Actions `release.yml` 会跑测试、编译 `wasm32-wasip2`、用
+   `PUBLISHER_KEY` 签名打包，并创建 Release（`.oiplugin` + `SHA256SUMS.txt`）。
+
+### 6.2 等待并校验签名包
+
+网络偶尔重置，间隔 15 秒重试，直到两个资产都出现：
+
+```bash
+BASE="https://github.com/13989182073/openidea-deepseek-chat/releases/download/v$VERSION"
+curl -fsSL -o "/tmp/luckone.deepseek-chat-$VERSION.oiplugin" "$BASE/luckone.deepseek-chat-$VERSION.oiplugin"
+curl -fsSL -o /tmp/SHA256SUMS.txt "$BASE/SHA256SUMS.txt"
+sha256sum "/tmp/luckone.deepseek-chat-$VERSION.oiplugin"   # 必须与 SHA256SUMS 一致
+unzip -p "/tmp/luckone.deepseek-chat-$VERSION.oiplugin" plugin.toml | head -10
+```
+
+最后一条用来核对包内 `version` 与 `change-notes`。
+
+### 6.3 更新登记仓库并创建 / 更新 PR
+
+登记仓库是 `l0ng-ai/openidea-plugins`；只需 `plugins/luckone.deepseek-chat.toml`
+（publisher `luckone` 已注册，不改 `publishers/luckone.toml`）。
+
+本地 clone 固定放在 `D:\code\openidea-plugins-registry`（不存在才 clone）：
+
+```bash
+git clone https://github.com/13989182073/openidea-plugins.git D:/code/openidea-plugins-registry
+cd D:/code/openidea-plugins-registry
+git remote add upstream https://github.com/l0ng-ai/openidea-plugins.git  # 已有则跳过
+```
+
+- **已有未合并的 PR**：切到它的分支，更新文件，push 同一分支。
+- **没有 PR**：`git fetch upstream`，从 `upstream/main` 建分支
+  `luckone-deepseek-chat-$VERSION`，文件不存在就新建。
+- **保留所有已登记的旧版本**，最新版本放最后：
+
+  ```toml
+  repository = "https://github.com/13989182073/openidea-deepseek-chat"
+
+  [[versions]]
+  version = "X.Y.Z"
+  package = "https://github.com/13989182073/openidea-deepseek-chat/releases/download/vX.Y.Z/luckone.deepseek-chat-X.Y.Z.oiplugin"
+  sha256 = "<SHA256SUMS.txt 中的值>"
+  ```
+
+- 提交并推到 fork：`git push origin "luckone-deepseek-chat-$VERSION"`。
+
+创建 / 更新 PR（token 只在 shell 变量里，禁止打印或落盘）：
+
+```bash
+token=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')
+# 新建 PR：
+curl -s -X POST -H "Authorization: Bearer $token" \
+  -H "Accept: application/vnd.github+json" \
+  https://api.github.com/repos/l0ng-ai/openidea-plugins/pulls \
+  -d '{"title":"Add luckone.deepseek-chat '"$VERSION"'","head":"13989182073:luckone-deepseek-chat-'"$VERSION"'","base":"main","body":"..."}'
+# 已有 PR：PATCH /pulls/<number> 改 title/body
+# 回复评审：POST /issues/<number>/comments
+```
+
+### 6.4 评审、CI 与合并
+
+1. 评审指出问题时：改代码 → 升版本 → `ship.sh` → 新 tag → 重复 6.2–6.3，
+   在 PR 评论里说明修复内容。外部贡献者 token 调 `requested_reviewers` 会 404，
+   在评论里请维护者复审即可。
+2. 必须等 Registry CI 在**当前 PR HEAD** 上通过（维护者以此为准）。
+3. 维护者合并后，确认 `main` 上已是新版本：
+
+   ```bash
+   curl -s https://raw.githubusercontent.com/l0ng-ai/openidea-plugins/main/plugins/luckone.deepseek-chat.toml
+   ```
+
+4. 索引重建约 1 小时；可轮询
+   `https://github.com/l0ng-ai/openidea-plugins/releases/download/index/index.json`
+   确认出现 `luckone.deepseek-chat`。用户如仍看不到，在 IDE
+   `设置 › 插件` 齿轮菜单点 **重新扫描插件**（唯一可能需要用户点一下的地方）。
+
+**密钥红线**：`.secrets/`、`publisher.key`、GitHub token 一律不得写入仓库、
+日志或聊天。泄露时不要用旧密钥背书新密钥，直接申请吊销。
 
 ---
 
@@ -167,6 +258,9 @@ WebView 的 `<video>` + canvas：均匀抽 8 帧，最长边 960px、JPEG 0.8；
 2. 最小改动，不要顺手重构。
 3. 改完必须 `bash ship.sh`；测试/推送失败如实报告。
 4. 不确定的地方先问，不要擅自扩大范围（尤其不要加 agent、额外网络 host、账号体系）。
+5. **发版与上架按 §六 全程由 AI 完成**：打 tag、等签名包、校验 SHA-256、
+   更新登记仓库、创建/更新 PR、盯 Registry CI 到合并。不要让用户手动操作 GitHub；
+   只有平台权限限制（如 `requested_reviewers` 返回 404）才让用户点网页。
 
 ---
 
@@ -231,14 +325,10 @@ WebView 的 `<video>` + canvas：均匀抽 8 帧，最长边 960px、JPEG 0.8；
 
 1. 改完 → 更新版本/`change-notes` → `bash ship.sh "<提交信息>"`（构建、测试、
    提交、推 GitHub `main` + `master`）。
-2. **发版前先等用户确认**；用户说可以后：
-   - 打 tag `vX.Y.Z` 并推 GitHub；
-   - GitHub Actions `release.yml` 用 `PUBLISHER_KEY` 运行
-     `openidea-plugin pack --publisher luckone`，上传 `.oiplugin` + `SHA256SUMS.txt`；
-   - 核对包内签名/公钥/SHA-256；
-   - 向 `l0ng-ai/openidea-plugins` 提 PR：`publishers/luckone.toml`（首次/换密钥）
-     + `plugins/luckone.<name>.toml`（version/package/sha256）；
-   - 维护者合并后，市场索引约一小时内更新。
+2. **发版与上架全程由 AI 操作**（完整步骤见 §六）：用户只需在发版前于对话里
+   确认一次。AI 负责打 tag `vX.Y.Z`、等 GitHub Actions 签名包、核对
+   SHA-256/包内版本、更新 `plugins/luckone.<name>.toml`（保留旧版本）、创建或
+   更新 PR、盯 Registry CI 到合并。不要要求用户手动点网页。
 3. 旧版本条目要保留，方便旧 IDE 选择能加载的版本。
 4. **私钥**：本地 `.secrets/luckone.key`，GitHub Actions secret `PUBLISHER_KEY`；
    绝不提交、绝不在聊天/截图里贴出。泄露时不要用旧密钥背书新密钥，直接申请吊销。
