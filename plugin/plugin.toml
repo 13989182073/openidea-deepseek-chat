@@ -1,12 +1,12 @@
 id = "luckone.deepseek-chat"
 name = "DeepSeek 随手问"
-version = "1.0.1"
+version = "1.0.2"
 description = "OpenIDEA 里的轻量 DeepSeek 对话面板：图片、视频抽帧、文本附件、流式回复和本地历史，使用你自己的 API Key。"
 description-file = "description.md"
 authors = ["luck-one"]
 homepage = "https://github.com/13989182073/openidea-deepseek-chat"
 license = "Apache-2.0"
-change-notes = "1.0.1 — 窄窗口优化：历史栏自动收起为抽屉、头部两行、消息和输入框自适应；API Key 错误脱敏与发布前密钥审计。"
+change-notes = "1.0.2 — 修复文本附件在后续追问中丢失（文件内容会保留在上下文中）；流式 SSE 错误信息同样做 API Key 脱敏。"
 categories = ["ai", "tools"]
 icon = "icon.svg"
 icon-dark = "icon-dark.svg"

@@ -3,7 +3,7 @@
 在 OpenIDEA 右侧随手问 DeepSeek：文字、截图、视频抽帧一次问清，回复流式出现，历史留在本地。
 
 - 插件 id：`luckone.deepseek-chat`
-- 版本：`1.0.1`
+- 版本：`1.0.2`
 - 许可证：Apache-2.0
 - 不是 DeepSeek 官方产品；插件免费，模型费用由 DeepSeek 按你的 API Key 收取。
 

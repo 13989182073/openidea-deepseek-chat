@@ -23,6 +23,11 @@ pub struct StoredImage {
 pub struct StoredMessage {
     pub role: String,
     pub text: String,
+    /// Bounded text-attachment content sent with this turn. Kept apart from
+    /// `text` so the history bubble stays short, while follow-up requests still
+    /// carry the file contents the model saw on the first turn.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub context: String,
     #[serde(default)]
     pub images: Vec<StoredImage>,
     #[serde(default)]
@@ -107,6 +112,18 @@ pub fn truncate(text: &str, max_chars: usize) -> String {
     out
 }
 
+/// Text sent to the model for a user turn: the typed prompt plus bounded
+/// text-attachment contents. `start_send` stores the same string as
+/// [`StoredMessage::context`] so follow-up turns keep the attachments.
+pub fn user_text_with_files(user_text: &str, files: &[OutFile]) -> String {
+    let mut text = user_text.trim().to_string();
+    for file in files {
+        let body = truncate(&file.text, 20_000);
+        text.push_str(&format!("\n\n[Attached file: {}]\n{}", file.name, body));
+    }
+    truncate(&text, 60_000)
+}
+
 pub fn title_from(text: &str, has_images: bool, has_video: bool) -> String {
     let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
     if !line.is_empty() {
@@ -143,18 +160,16 @@ pub fn build_body(
         if message.role != "user" && message.role != "assistant" {
             continue;
         }
-        if message.text.trim().is_empty() {
+        // `context` keeps text-attachment contents from the original turn;
+        // fall back to the visible text for old conversations and answers.
+        let content = if message.context.trim().is_empty() { &message.text } else { &message.context };
+        if content.trim().is_empty() {
             continue;
         }
-        messages.push(json!({ "role": message.role, "content": message.text }));
+        messages.push(json!({ "role": message.role, "content": content }));
     }
 
-    let mut text = user_text.trim().to_string();
-    for file in files {
-        let body = truncate(&file.text, 20_000);
-        text.push_str(&format!("\n\n[Attached file: {}]\n{}", file.name, body));
-    }
-    text = truncate(&text, 60_000);
+    let text = user_text_with_files(user_text, files);
 
     let mut parts: Vec<Value> = Vec::new();
     if !text.is_empty() {
@@ -216,7 +231,7 @@ pub fn parse_sse(data: &str) -> SseUpdate {
             .and_then(Value::as_str)
             .or_else(|| error.as_str())
             .unwrap_or("DeepSeek returned an error");
-        return SseUpdate { error: Some(message.to_string()), ..SseUpdate::default() };
+        return SseUpdate { error: Some(redact_secrets(message)), ..SseUpdate::default() };
     }
 
     let usage = value.get("usage").and_then(|u| {
@@ -414,6 +429,48 @@ mod tests {
         assert_eq!(redact_secrets("bad sk-test123"), "bad sk-***");
         assert_eq!(redact_secrets("header: Bearer sk-test-123"), "header: Bearer ***");
         assert_eq!(redact_secrets("plain error"), "plain error");
+    }
+
+    #[test]
+    fn redacts_credentials_in_streamed_errors() {
+        // Short synthetic token so scripts/audit-secrets.sh does not mistake
+        // this test string for a real key; redaction matches any `sk-` prefix.
+        let update = parse_sse(r#"{"error":{"message":"Incorrect API key provided: sk-review-SYNTH"}}"#);
+        assert_eq!(update.error.as_deref(), Some("Incorrect API key provided: sk-***"));
+    }
+
+    #[test]
+    fn keeps_text_attachment_content_in_follow_up_turns() {
+        let files = [OutFile { name: "notes.txt".into(), text: "fn main() { println!(\"hi\"); }".into() }];
+
+        // First turn: the outbound request carries the file contents.
+        let first = build_body("deepseek-flash", &[], "看看这个文件", &[], None, &files, 20, "look");
+        let first_text = first["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
+        assert!(first_text.contains("fn main()"));
+
+        // What `start_send` stores: short display text plus the outbound context.
+        let history = vec![
+            StoredMessage {
+                role: "user".into(),
+                text: "看看这个文件\n\n[Attached: notes.txt]".into(),
+                context: user_text_with_files("看看这个文件", &files),
+                ..StoredMessage::default()
+            },
+            StoredMessage { role: "assistant".into(), text: "好的。".into(), ..StoredMessage::default() },
+        ];
+        let second = build_body(
+            "deepseek-flash",
+            &history,
+            "把那个文件里的代码原样贴出来",
+            &[],
+            None,
+            &[],
+            20,
+            "look",
+        );
+        let second_messages = serde_json::to_string(&second["messages"]).unwrap();
+        assert!(second_messages.contains("fn main()"));
+        assert!(second_messages.contains("原样贴出来"));
     }
 
     #[test]

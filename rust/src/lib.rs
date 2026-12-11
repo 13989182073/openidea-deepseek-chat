@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use protocol::{
     ChatIndexEntry, Conversation, OutFile, OutFrame, OutImage, OutVideo, StoredImage, StoredMessage, Usage,
     build_body, error_from_body, export_markdown, parse_sse, redact_secrets, title_from,
+    user_text_with_files,
 };
 
 pub const VIEW: &str = "chat";
@@ -383,6 +384,9 @@ impl Chat {
         let mut stored = StoredMessage {
             role: "user".into(),
             text: text.clone(),
+            // Keep the bounded attachment contents for follow-up turns; the
+            // visible text still shows only a short attachment label.
+            context: if files.is_empty() { String::new() } else { user_text_with_files(&text, &files) },
             images: Vec::new(),
             created: now_ms(),
         };
@@ -549,6 +553,7 @@ impl Chat {
             self.conversation.messages.push(StoredMessage {
                 role: "assistant".into(),
                 text: text.clone(),
+                context: String::new(),
                 images: Vec::new(),
                 created: now_ms(),
             });
