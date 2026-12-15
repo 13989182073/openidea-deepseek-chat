@@ -1,0 +1,42 @@
+Archive snapshot date: 2026-12-15 (Asia/Shanghai)
+Host: https://8155apk-1258228274.cos.ap-beijing.myqcloud.com
+
+Original URLs and files:
+1) https://8155apk-1258228274.cos.ap-beijing.myqcloud.com/avalonLite/avalon/install.sh
+   saved as: install.sh
+   HTTP 200, Content-Length: 15783
+   Last-Modified: Mon, 14 Dec 2026 14:39:05 GMT
+   sha256: b5780dbdef48152b9e2b271fae1baf9178f274ba455f215076b02e97a10aa87f
+
+2) https://8155apk-1258228274.cos.ap-beijing.myqcloud.com/avalonLite/avalon/AvalonLite-2.7-code117.apk.1
+   saved as: AvalonLite-2.7-code117.apk
+   HTTP 200, Content-Length: 10655001
+   Last-Modified: Mon, 14 Dec 2026 14:38:59 GMT
+   sha256: 3adc13b63b0a27f2f50b5c99ddea09a4acee92959d681e094425612b969af880
+
+3) https://8155apk-1258228274.cos.ap-beijing.myqcloud.com/avalonLite/common/shafa-car-4.9.53.apk.1
+   saved as: shafa-car-4.9.53.apk
+   HTTP 200, Content-Length: 11560273
+   Last-Modified: Mon, 14 Dec 2026 07:03:18 GMT
+   sha256: c682d8a23021af7720199b28e5dcff9066543dc19f51498464a71276cd99d74e
+
+4) https://8155apk-1258228274.cos.ap-beijing.myqcloud.com/avalonLite/version.json
+   saved as: version.json
+   HTTP 200, Content-Length: 460
+   Last-Modified: Mon, 14 Dec 2026 14:39:04 GMT
+   sha256: 3c22a937f8da41c7eaf03f831eb732079e765912ec6888b0f9f88ad32b561f8d
+
+5) https://8155apk-1258228274.cos.ap-beijing.myqcloud.com/avalonLite/store/catalog.json
+   saved as: catalog.json
+   HTTP 200, Content-Length: 2257
+   Last-Modified: Mon, 14 Dec 2026 14:39:05 GMT
+   sha256: 978242a6b5ce598bc1b95fbb2c722ed07e85ed78ae7d21823581a305b68a6b85
+
+6) 亚洲龙车机助手安装步骤.pdf
+   generated locally on 2026-12-15 for this vehicle user (not from upstream)
+   sha256: 28bed58a0d3006e87eb0df5a09d22ac560e4fca86ec4ee3102501c853be62174
+
+Note:
+- Files 1-5 are byte-for-byte copies of the online files fetched on 2026-12-15.
+- The online server is reported to be shutting down; install.sh hardcodes the COS URLs above.
+- Check integrity with: sha256sum -c SHA256SUMS.txt (on Git Bash / Linux / macOS).
