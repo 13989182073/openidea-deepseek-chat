@@ -1,8 +1,0 @@
-#!/system/bin/sh
-# 车机取文件小包轮询：取最早入队的一条命令并删除；没有则返回空
-echo "Content-Type: text/plain"
-echo
-Q=/data/local/tmp/bridge/queue
-f=$(ls "$Q" 2>/dev/null | sort | head -1)
-[ -n "$f" ] && cat "$Q/$f" && rm -f "$Q/$f"
-exit 0
